@@ -1,0 +1,31 @@
+﻿@using Services
+@using System.Threading.Tasks
+@using System.Text.Json
+@using System.Text
+
+@page "/license"
+@rendermode InteractiveServer
+
+<PageTitle>License Key</PageTitle>
+<h1>License Key Registration</h1>
+
+<div>
+	<textarea @bind="message" name="message" placeholder="Write your message here"></textarea>
+</div>
+
+<button class="btn btn-primary" @onclick="PostLicenseKey">Register license key</button>
+
+@code {
+	private string message = string.Empty;
+	private HttpClient httpClient = new();
+	private LicenseEncryptionService _encryptionService = new();
+
+	private async Task PostLicenseKey()
+	{
+		string serverPublicPem = await httpClient.GetStringAsync("http://localhost:5135/api/.well-known/Jwks");
+		string envelope = await _encryptionService.BuildEncryptedEnvelope(serverPublicPem, "2025-10", message.ToString());
+		var content = new StringContent(envelope, Encoding.UTF8, "application/json");
+
+		var response = await httpClient.PostAsync("http://localhost:5135/api/.well-known/register-license", content);
+	}
+}

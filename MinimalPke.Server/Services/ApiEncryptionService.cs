@@ -69,5 +69,38 @@ namespace MinimalPke.Server.Services
 
       return JsonSerializer.Serialize(jwk, new JsonSerializerOptions { WriteIndented = true });
     }
+
+    public string DecryptEnvelope(RSA rsaPrivate, string envelopeJson)
+    {
+      var envelope = JsonSerializer.Deserialize<JsonElement>(envelopeJson);
+
+      string encryptedKeyBase64 = envelope.GetProperty("encryptedKey").GetString();
+      string ciphertextBase64 = envelope.GetProperty("ciphertext").GetString();
+      string tagBase64 = envelope.GetProperty("tag").GetString();
+
+      byte[] encryptedKey = Convert.FromBase64String(encryptedKeyBase64);
+      byte[] cipherText = Convert.FromBase64String(ciphertextBase64);
+      byte[] tag = Convert.FromBase64String(tagBase64);
+
+      byte[] keyMaterialBytes = rsaPrivate.Decrypt(encryptedKey, RSAEncryptionPadding.OaepSHA256);
+      string keyMaterialJson = Encoding.UTF8.GetString(keyMaterialBytes);
+      var keyMaterial = JsonSerializer.Deserialize<JsonElement>(keyMaterialJson);
+
+      string algo = keyMaterial.GetProperty("alg").GetString();
+      if (algo != "AES-256-GCM")
+        throw new InvalidOperationException($"Unsupported alg: {algo}");
+
+      byte[] aesKey = Convert.FromBase64String(keyMaterial.GetProperty("key").GetString());
+      byte[] nonce = Convert.FromBase64String(keyMaterial.GetProperty("nonce").GetString());
+
+      byte[] plaintext = new byte[cipherText.Length];
+      using (var aesgcm = new AesGcm(aesKey))
+      {
+        aesgcm.Decrypt(nonce, cipherText, tag, plaintext);
+      }
+
+      Console.WriteLine(Encoding.UTF8.GetString(plaintext));
+      return Encoding.UTF8.GetString(plaintext);
+    }
   }
 }

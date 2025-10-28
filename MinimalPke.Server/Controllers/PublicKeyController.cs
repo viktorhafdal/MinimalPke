@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using MinimalPke.Server.Services.Interfaces;
+using System.Text.Json;
 
 namespace MinimalPke.Server.Controllers
 {
@@ -31,6 +32,15 @@ namespace MinimalPke.Server.Controllers
       );
 
       return Content(jwk, "application/json");
+    }
+
+    [HttpPost("register-license")]
+    public IActionResult PostRegisterLicense([FromBody] JsonElement envelope)
+    {
+      string envelopeJson = envelope.GetRawText();
+      _encryptionService.DecryptEnvelope(_encryptionService.LoadRsaFromFile("./Keys/rsakey.pem"), envelopeJson);
+
+      return Ok(new { message = "Okay, mate" });
     }
   }
 }
